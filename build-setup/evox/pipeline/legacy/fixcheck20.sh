@@ -15,7 +15,7 @@ BID=ZP11.260918.007; INC=16484274; FLAVOR=bluejay_beta-user
 DISPLAY_ID='ZP11.260918.007 release-keys'
 KERNEL_RELEASE='6.6.142-android15-8'; BUILDER=android-build
 IDCHECKBP="$IDBP"
-source "$(dirname "$(realpath "$0")")/build-profile.sh"
+source "$(dirname "$(realpath "$0")")/metadata-reference.sh" || exit 2
 if build_at_least 26; then
   CANARY='Xiaomi/klimt_global/klimt:17/OS3.3.260806.171839609/OS3.0.335.0.XOSMIXM:user/release-keys'
   BID=OS3.3.260806.171839609; INC=OS3.0.335.0.XOSMIXM; FLAVOR=klimt_global-user
@@ -44,7 +44,7 @@ echo '== evox20 build identity'
 ok "every ro.build.display.id matches the selected build reference" "each 'ro\.build\.display\.id' '$DISPLAY_ID' $SP $PP"
 ok "every ro.build.flavor matches the selected build reference" "each 'ro\.build\.flavor' '$FLAVOR' $SP $PP"
 ok "every ro.build.description matches the selected build reference" "each 'ro\.build\.description' '$DESC' $SP $PP"
-ok "every ro.build.version.security_patch is 2026-10-05" "each 'ro\.build\.version\.security_patch' 2026-10-05 $SP $PP"
+ok "every ro.build.version.security_patch matches the selected build reference" "each 'ro\.build\.version\.security_patch' '$REFERENCE_PLATFORM_SPL' $SP $PP"
 ok "every partition build.id matches the selected build reference" "each 'ro\.([a-z_]+\.)?build\.id' '$BID' $IDCHECKBP"
 ok "every partition build.version.incremental matches the selected build reference" "each 'ro\.([a-z_]+\.)?build\.version\.incremental' '$INC' $IDCHECKBP"
 ok "every partition build.fingerprint matches the selected build reference" "each 'ro\.([a-z_]+\.)?build\.fingerprint' '$CANARY' $ALLBP"

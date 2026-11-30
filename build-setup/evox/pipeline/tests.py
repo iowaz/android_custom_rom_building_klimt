@@ -87,6 +87,7 @@ class Gates(unittest.TestCase):
         retired={'klimt_felica may call system_server'}  # 2026-11-05: Mobile FeliCa removed
         f=''.join(l+'\n' for l in f.splitlines() if l[5:].strip() not in retired)
         have={re.sub(r'\([0-9a-f]{16}\)','(certificate)',l[5:].strip()) for l in f.splitlines() if l.startswith('OK   ')}
+        have={gates.HISTORICAL_SPL_LABELS.get(name, name) for name in have}
         f+=''.join('OK   '+n+'\n' for n in json.loads((B/'expected-legacy-checks.json').read_text()) if n not in have)  # checks added since evox15
         (p/'raw-fixcheck.txt').write_text(f)
     def test_semantic_report_fixture_accepts_exact_coverage(self):
@@ -678,6 +679,7 @@ class KernelContract(unittest.TestCase):
             for name in ('kernel_contract.py','paths.py'):
                 (root/name).write_bytes((B/name).read_bytes())
             (legacy/'build-profile.sh').write_bytes((B/'legacy/build-profile.sh').read_bytes())
+            (legacy/'metadata-reference.sh').write_bytes((B/'legacy/metadata-reference.sh').read_bytes())
             header=(B/'legacy/fixcheck20.sh').read_text().split('ok(){',1)[0]
             script=legacy/'fixcheck20.sh';script.write_text(header+'\nprintf "%s\\n" "$KERNEL_RELEASE"\n')
             ready=root/'ready.json';ready.write_text(json.dumps({'kernel_expectation':self.expected()}))

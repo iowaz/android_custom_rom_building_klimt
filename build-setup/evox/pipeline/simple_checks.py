@@ -234,14 +234,14 @@ def boot_banner(boot_img, unpack_bootimg, tmp, check='identity.metadata'):
     return banner
 
 
-def identity_metadata(props_root, banner, build, expectation, check='identity.metadata'):
+def identity_metadata(props_root, banner, build, expectation, check='identity.metadata', *, reported_patches=None):
     """check-metadata26.validate over the staged build.prop files and the packaged kernel banner."""
     metadata = load_script('check_metadata26', B/'check-metadata26.py')
     for rel in metadata.PARTS.values():
         if not (Path(props_root)/rel).is_file():
             raise Missing('Staged build.prop missing from packaging evidence: '+rel, check)
     try:
-        count = metadata.validate(Path(props_root), banner, build, expectation)
+        count = metadata.validate(Path(props_root), banner, build, expectation, reported_patches)
     except (ValueError, KeyError) as e:
         raise Defect('Identity metadata: '+str(e), check) from e
     return dict(assertions=count, banner=banner, props='staged at packaging time')

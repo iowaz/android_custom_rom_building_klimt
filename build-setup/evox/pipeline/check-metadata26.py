@@ -18,7 +18,9 @@ def read_props(path):
         result[key]=val
     return result
 
-def validate(fs,kernel,build='evox26',kernel_expectation=None):
+def validate(fs,kernel,build='evox26',kernel_expectation=None,reported_patches=None):
+    if reported_patches is None:
+        reported_patches = {'platform': '2026-10-05', 'vendor': '2026-10-05'}
     count=0
     build_epoch=read_props(fs/PARTS["system"])["ro.build.date.utc"]
     if not build_epoch.isdigit() or int(build_epoch)<1785974400:raise ValueError("platform date predates the requested kernel reference date")
@@ -31,9 +33,9 @@ def validate(fs,kernel,build='evox26',kernel_expectation=None):
         for tail,want in {'fingerprint':FP,'id':BID,'version.incremental':INC,'date.utc':build_epoch,'type':'user','tags':'release-keys'}.items():require(p,f'ro.{part}.build.{tail}',want)
         for tail,want in {'brand':'Xiaomi','device':'klimt','manufacturer':'Xiaomi','model':'2506BPN68G'}.items():require(p,f'ro.product.{part}.{tail}',want)
         if part in ('system','product'):
-            for key,want in {'ro.build.fingerprint':FP,'ro.build.id':BID,'ro.build.display.id':BID,'ro.build.version.incremental':INC,'ro.build.flavor':'klimt_global-user','ro.build.description':f'klimt_global-user 17 {BID} {INC} release-keys','ro.build.user':'builder','ro.build.host':HOST,'ro.build.date.utc':build_epoch,'ro.build.version.known_codenames':KNOWN,'ro.build.version.security_patch':'2026-10-05','ro.build.version.codename':'REL','ro.build.version.all_codenames':'REL','ro.build.version.release':'17'}.items():require(p,key,want)
+            for key,want in {'ro.build.fingerprint':FP,'ro.build.id':BID,'ro.build.display.id':BID,'ro.build.version.incremental':INC,'ro.build.flavor':'klimt_global-user','ro.build.description':f'klimt_global-user 17 {BID} {INC} release-keys','ro.build.user':'builder','ro.build.host':HOST,'ro.build.date.utc':build_epoch,'ro.build.version.known_codenames':KNOWN,'ro.build.version.security_patch':reported_patches['platform'],'ro.build.version.codename':'REL','ro.build.version.all_codenames':'REL','ro.build.version.release':'17'}.items():require(p,key,want)
         if part=='system':require(p,'ro.bootimage.fingerprint',FP)
-        if part=='vendor':require(p,'ro.vendor.build.security_patch','2026-10-05')
+        if part=='vendor':require(p,'ro.vendor.build.security_patch',reported_patches['vendor'])
         for key,val in p.items():
             if re.fullmatch(r'ro\.(?:[a-z_]+\.)?build\.(?:fingerprint|id|flavor|description|host|user|version\.incremental|version\.known_codenames)',key) and any(x in val for x in ['bluejay','ZP11.260918.007','16484274','CANARY','r-06b84ad74750c689-xc7u']):raise ValueError('legacy metadata '+key)
     # The kernel release ends in -ab<build> (evox26: ab26, evox27: ab27, 20261105: ab20261105, 20261105.2: ab20261105.2).
@@ -43,7 +45,8 @@ def validate(fs,kernel,build='evox26',kernel_expectation=None):
 def main():
     extract=Path(os.environ['EVOX_EXTRACT']);report=Path(os.environ['EVOX_REPORT'])/'metadata26.json'
     try:
-        count=validate(extract/'fs',(Path(os.environ['EVOX_TMP'])/'evx20-proc-version.txt').read_text(),os.environ['KLIMT_BUILD'],kernel_contract.environment_expectation())
+        ready = json.loads(Path(os.environ['EVOX_READY']).read_text())
+        count=validate(extract/'fs',(Path(os.environ['EVOX_TMP'])/'evx20-proc-version.txt').read_text(),os.environ['KLIMT_BUILD'],kernel_contract.environment_expectation(),ready.get('security', {}).get('reported_patches'))
         result={'pass':True,'assertions':count,'runtime_validated':False}
     except (OSError,ValueError,KeyError) as e:result={'pass':False,'error':str(e),'runtime_validated':False}
     report.write_text(json.dumps(result,indent=2)+'\n');print(json.dumps(result));return 0 if result['pass'] else 1

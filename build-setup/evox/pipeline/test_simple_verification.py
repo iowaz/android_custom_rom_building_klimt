@@ -286,6 +286,20 @@ class Identity(unittest.TestCase):
             with self.assertRaises(Missing):
                 sc.identity_metadata(d, banner, '20261112', expectation)
 
+    def test_frozen_platform_and_vendor_patch_dates_are_independent(self):
+        metadata = sc.load_script('check_metadata26', B/'check-metadata26.py')
+        expectation = dict(build='20261112', banner_prefix='Linux version 6.6.142', banner_suffix='-ab20261112')
+        banner = 'Linux version 6.6.142-android15-8-gabc-ab20261112'
+        patches = {'platform': '2026-11-01', 'vendor': '2026-02-01'}
+        with tempfile.TemporaryDirectory() as d:
+            platform = {'ro.build.version.security_patch': patches['platform']}
+            vendor = {'ro.vendor.build.security_patch': patches['vendor']}
+            self.props(d, metadata, {'system': platform, 'product': platform, 'vendor': vendor})
+            sc.identity_metadata(d, banner, '20261112', expectation, reported_patches=patches)
+            self.props(d, metadata, {'system': platform, 'product': platform})
+            with self.assertRaisesRegex(Defect, 'ro.vendor.build.security_patch'):
+                sc.identity_metadata(d, banner, '20261112', expectation, reported_patches=patches)
+
     def test_kernel_banner(self):
         kernel = b'\x00junk Linux version 6.6.142-x (builder@host) #1 SMP\n\x00more'
         self.assertEqual(sc.kernel_banner(kernel), 'Linux version 6.6.142-x (builder@host) #1 SMP')

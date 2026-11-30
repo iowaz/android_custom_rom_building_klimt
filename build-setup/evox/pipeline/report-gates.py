@@ -5,6 +5,11 @@ from pathlib import Path
 import paths
 import kernel_contract
 B=Path(__file__).resolve().parent
+HISTORICAL_SPL_LABELS = {
+    'system SPL 2026-10-05': 'system SPL matches the selected build reference',
+    'every ro.build.version.security_patch is 2026-10-05':
+        'every ro.build.version.security_patch matches the selected build reference',
+}
 def validate(report,build,kernel_expectation=None):
     # evoxNN up to evox31, YYYYMMDD[.N] from 2026-11-04 (every date build takes the newest profile).
     if not paths.is_build(build):raise ValueError('Invalid build profile')
@@ -45,7 +50,8 @@ def validate(report,build,kernel_expectation=None):
     records=[]
     for line in fix.splitlines():
         if line.startswith(('OK   ','FAIL ')):
-            records.append((re.sub(r'\([0-9a-f]{16}\)','(certificate)',line[5:].strip()),line.startswith('OK   ')))
+            name = re.sub(r'\([0-9a-f]{16}\)', '(certificate)', line[5:].strip())
+            records.append((HISTORICAL_SPL_LABELS.get(name, name), line.startswith('OK   ')))
     names=[name for name,passed in records]
     expected=json.loads((B/'expected-legacy-checks.json').read_text())
     if len(set(names))!=len(names):raise ValueError('Duplicate patch check identity')

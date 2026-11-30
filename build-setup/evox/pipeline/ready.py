@@ -125,8 +125,20 @@ def security_patch_level(frozen):
         value = parse(r.stdout) if r.returncode == 0 else None
         if value:
             found.append({'project': project, 'pin': frozen[project], 'file': path, 'value': value})
-    return {'platform_security_patch': found[0]['value'] if found else 'unknown', 'sources': found,
-            'note': 'the device tree reports its own fixed ro.build.version.security_patch (lineage_klimt.mk)'}
+    return {'platform_security_patch': found[0]['value'] if found else 'unknown', 'sources': found}
+
+
+def reported_security_patches(frozen, platform_spl):
+    device = frozen[DEVICE]
+    product = git(DEVICE, 'show', f'{device}:lineage_klimt.mk').stdout
+    board = git(DEVICE, 'show', f'{device}:BoardConfig.mk').stdout
+    override = re.search(r'\bPlatform_security_patch=([^\s\\]+)', product)
+    vendor = re.search(r'^\s*VENDOR_SECURITY_PATCH\s*:?=\s*(\S+)', board, re.M)
+    patches = {'platform': override[1] if override else platform_spl,
+               'vendor': vendor[1] if vendor else None}
+    if any(not re.fullmatch(r'\d{4}-\d{2}-\d{2}', value or '') for value in patches.values()):
+        raise ValueError('Cannot resolve reported platform and vendor patch dates from frozen source')
+    return patches
 
 def gerrit_count(query, fetch, page=500, pages=10):
     """Number of changes for a Gerrit query, following _more_changes. fetch(url) returns the raw body."""
@@ -274,6 +286,7 @@ def main():
         check(name, p.is_file() and p.stat().st_size > 0, str(p))
     patched = {p: {k: r.get(k) for k in ('class', 'purpose', 'base', 'final_head', 'final_tree')} for p, r in bundle.items()}
     security = dict(security_patch_level(frozen), bulletin=bulletin_state(time.strftime('%Y-%m')))
+    security['reported_patches'] = reported_security_patches(frozen, security['platform_security_patch'])
     final = dict(build=BUILD, snapshot=str(frozen_path), snapshot_sha256=sha(frozen_path), projects=len(heads), heads=frozen,
                  effective_heads=heads, patched_projects=patched,
                  excluded_heads={p: frozen[p] for p in EXCLUDED}, public_certificate_sha256=certs, all_worktrees_clean=True,

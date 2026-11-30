@@ -62,6 +62,24 @@ def boot_header(path):
     return dict(header_version=header, os_version_patch_packed=packed)
 
 
+def validate_partition_patch_dates(img, avbtool, platform_spl, vendor_spl):
+    observed = {}
+    for partition, chain, expected in (
+        ('system', 'vbmeta_system', platform_spl),
+        ('vendor', 'vbmeta_vendor', vendor_spl),
+    ):
+        key = f'com.android.build.{partition}.security_patch'
+        for name in (partition, chain):
+            text = subprocess.check_output(
+                ['python3', str(avbtool), 'info_image', '--image', str(img / f'{name}.img')],
+                text=True)
+            actual = parse_avb(text)['security_properties'].get(key)
+            if actual != expected:
+                raise ValueError(f'{name}.img {key}: expected {expected!r}, got {actual!r}')
+            observed[name] = {key: actual}
+    return observed
+
+
 def collect(extract, avbtool, actual_source_spl):
     extract = Path(extract)
     if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', str(actual_source_spl)):

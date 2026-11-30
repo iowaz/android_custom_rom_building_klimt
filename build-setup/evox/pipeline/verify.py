@@ -122,6 +122,25 @@ def effective_readiness(attempt,review):
         ready = release_audit.effective_ready(attempt, ready)
     return ready
 
+
+def verify_avb_patch_dates(ready, img, avbtool, report):
+    import rollback_security
+
+    security = ready.get('security', {})
+    reported = security.get('reported_patches')
+    if not reported:
+        if verification.build_order(ready['build']) >= verification.build_order('20261130'):
+            raise Missing('Readiness lacks frozen platform and vendor patch dates')
+        return None  # Historical readiness documents predate the patch-date inputs.
+    try:
+        measured = rollback_security.validate_partition_patch_dates(
+            img, avbtool, security['platform_security_patch'], reported['vendor'])
+    except (ValueError, subprocess.CalledProcessError) as error:
+        raise Defect(f'AVB patch dates: {error}') from error
+    write_json(report/'avb-patch-dates.json', measured, True)
+    return measured
+
+
 def main(attempt,recheck=None,tool_review=None):
     inherited=os.environ.get('EVOX_SOURCE_LOCK_FD')
     if inherited:
@@ -200,6 +219,9 @@ def main(attempt,recheck=None,tool_review=None):
         if bad:raise Defect('ZIP CRC failed: '+bad)
         write_json(report/'archive-inventory.json',[dict(name=i.filename,bytes=i.file_size,compressed=i.compress_size,crc=i.CRC) for i in entries],True)
     env=dict(os.environ,KLIMT_BUILD=BUILD,EVOX_EXTRACT=str(extract),EVOX_TMP=str(extract/'tmp'),EVOX_READY=str(evidence/'effective-ready.json' if recheck or ready.get('candidate_evidence') else attempt/'BUILD_READY.json'),EVOX_REPORT=str(report))
+    reported_patches = ready.get('security', {}).get('reported_patches')
+    if reported_patches:
+        env.update(KLIMT_PLATFORM_SPL=reported_patches['platform'], KLIMT_VENDOR_SPL=reported_patches['vendor'])
     if ready.get('candidate_evidence'):
         import kernel_artifact, candidate_gates
         audit = candidate_gates.revalidate(ready['candidate_evidence']['kernel_audit'])
@@ -216,6 +238,7 @@ def main(attempt,recheck=None,tool_review=None):
     historical=gates.validate(report,BUILD,ready.get('kernel_expectation'))
     if paths.at_least(BUILD,26):
         subprocess.run(['python3','-B',str(B/'check-metadata26.py')],cwd=S,env=env,check=True)
+    verify_avb_patch_dates(ready, extract/'img', S/'external/avb/avbtool.py', report)
     supplemental=image_checks(ready,env,report)
     if ready.get('candidate_evidence'):
         import candidate_gates, rollback_security
@@ -423,7 +446,14 @@ def simple_main(attempt,identity,review,recheck,tool_review,exit_record,ready,to
         return dict(sha256=digest,entries=len(members),uncompressed_bytes=unpacked,_evidence=['archive-inventory.json','image-files.json'])
     step('archive.integrity',archive_integrity,lambda d:f"19 expected entries, CRC-checked; copy sha256 equals build-exit ({d['sha256'][:12]})")
     digest=state['digest']
-    step('avb.chain',lambda:sc.avb_chain(img,avbtool,record['baseline']['avb_keys']),
+    def avb_chain():
+        detail = sc.avb_chain(img, avbtool, record['baseline']['avb_keys'])
+        patch_dates = verify_avb_patch_dates(ready, img, avbtool, report)
+        if patch_dates is not None:
+            detail['patch_dates'] = patch_dates
+            detail.setdefault('_evidence', []).append('avb-patch-dates.json')
+        return detail
+    step('avb.chain',avb_chain,
          'avbtool verify_image --follow_chain_partitions passed; vbmeta/chain keys equal baseline '+record['baseline']['build'])
     step('flash.layout',lambda:sc.flash_layout(img,{'author':paths.COMPARE/'author/img','build9':paths.COMPARE/'b9/img'},lpdump),
          'super_empty, fastboot-info.txt and android-info.txt match the author and build9 references')
@@ -432,7 +462,8 @@ def simple_main(attempt,identity,review,recheck,tool_review,exit_record,ready,to
          'DTBO payload and vendor_boot DTB equal the saved live slot b')
     def identity_metadata():
         banner=sc.boot_banner(img/'boot.img',unpack,tmp)
-        return sc.identity_metadata(state['evidence']/'props',banner,BUILD,ready.get('kernel_expectation'))
+        return sc.identity_metadata(state['evidence']/'props', banner, BUILD, ready.get('kernel_expectation'),
+                                    reported_patches=ready.get('security', {}).get('reported_patches'))
     step('identity.metadata',identity_metadata,lambda d:f"{d['assertions']} identity assertions on staged build.prop files; packaged kernel banner matches")
     step('staging.clean',lambda:sc.staging_clean(state['evidence']),
          lambda d:f"{d['staged_files']} staged files all product installs (kernel modules excepted); only {d['telecom']}")

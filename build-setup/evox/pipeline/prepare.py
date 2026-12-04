@@ -42,7 +42,9 @@ VENDOR = 'vendor/xiaomi/klimt'
 LINEAGE_DEPS = {'hardware/xiaomi': 'LineageOS/android_hardware_xiaomi',
                 'device/mediatek/sepolicy_vndr': 'LineageOS/android_device_mediatek_sepolicy_vndr'}
 KLIMT = [DEVICE, KERNEL, PREBUILT, VENDOR, *LINEAGE_DEPS]
-IOWAZ = {DEVICE, KERNEL, VENDOR}         # the only iowaz repositories: no ROM-source forks since 2026-11-04
+# The only iowaz repositories: no ROM-source forks since 2026-11-04. Owner decision 2026-12-04: the kernel module
+# prebuilts come from iowaz's private copy of misakazip's repository (full history, so older pins still resolve).
+IOWAZ = {DEVICE, KERNEL, PREBUILT, VENDOR}
 LIVE = 'klimt-live.xml'
 COMMITTER = ('Diogo Casteluber Laass', '4793368+iowaz@users.noreply.github.com')  # same identity apply.py forces
 REBASE_BRANCH = 'klimt-rebase'
@@ -142,7 +144,7 @@ def relabel(text, previous, build):
 
 def freeze_manifest(resolved, bundle, build):
     """`repo manifest -r` text -> frozen text: each patched project (at its final_head in the live tree) is pinned
-    at its upstream base. Only the klimt repositories may come from iowaz."""
+    at its upstream base. Only the klimt repositories may come from iowaz; the module prebuilts always do."""
     lines = resolved.splitlines(keepends=True)
     seen = set()
     for i, line in enumerate(lines):
@@ -150,6 +152,9 @@ def freeze_manifest(resolved, bundle, build):
         if not s.startswith('<project '):
             continue
         path = attr(s, 'path') or attr(s, 'name')
+        if path == PREBUILT and attr(s, 'remote') == 'misakazip':
+            line = lines[i] = put(line, 'remote', 'iowaz')
+            s = line.strip()
         if attr(s, 'remote') == 'iowaz' and path not in IOWAZ:
             raise ValueError('ROM-source fork in the live tree: ' + path)
         if path in bundle:

@@ -26,7 +26,8 @@ need the owner's OK.
   that request.
 - **No ROM-source forks.** Patches to ROM sources live in `device/xiaomi/klimt/patches/<project path>/` and are
   applied with `patches/apply.py`; the frozen manifest pins those projects at their upstream base. The only
-  iowaz repositories in a build are the device tree, the kernel and the private vendor blobs.
+  iowaz repositories in a build are the device tree, the kernel, the private kernel module prebuilts and the
+  private vendor blobs.
 - **No per-build branches.** Default branches only (device tree `cnb`). A build is marked by a tag,
   `docs/<build>.md` and `manifests/snapshots/<build>.xml`.
 - **Builds are named by date from 2026-11-04**: `YYYYMMDD`, or `YYYYMMDD.N` (N from 2) for another build the

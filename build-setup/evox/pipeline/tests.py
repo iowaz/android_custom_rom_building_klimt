@@ -613,6 +613,15 @@ CONFIG_LOCALVERSION="-android15-8-gf6a5b29f9fe5-ab31"
                            (self.resolved().replace('name="frameworks_av" path="frameworks/av" remote="evo"','name="frameworks_av" path="frameworks/av" remote="iowaz"'),bundle),
                            (self.resolved().replace(' upstream="refs/heads/cnb" dest-branch="refs/heads/cnb" groups','  groups'),bundle)]:
             with self.subTest(b=list(b)),self.assertRaises(ValueError):prepare.freeze_manifest(resolved,b,'20261105')
+    def test_freeze_takes_the_module_prebuilts_from_iowaz(self):
+        import prepare
+        line=('  <project name="android_kernel_xiaomi_klimt-prebuilt" path="kernel/xiaomi/klimt-prebuilt" remote="misakazip" '
+              'revision="'+'9'*40+'" upstream="17.0" clone-depth="1"/>\n')
+        resolved=self.resolved().replace('</manifest>',line+'</manifest>')
+        text=prepare.freeze_manifest(resolved,{'frameworks/native':{'base':'a'*40,'final_head':'f'*40}},'20261204.3')
+        self.assertIn(line.replace('remote="misakazip"','remote="iowaz"'),text)
+        self.assertNotIn('remote="misakazip" revision="'+'9'*40,text)
+        self.assertEqual(text.count('\n'),resolved.count('\n')+2)
     def test_renamed_projects_and_comparison_base(self):
         import prepare
         old={'a':{'name':'x'},'b':{'name':'y'},'c':{'name':'z'}}
@@ -727,7 +736,11 @@ class KernelContract(unittest.TestCase):
         heads = {'device/xiaomi/klimt': '2'*40, 'vendor/xiaomi/klimt': '4'*40}
         spec = dict(schema=1, baseline_sha256='a'*64, tooling_sha256={'x.py': 'b'*64}, heads=heads)
         self.assertEqual(validate_spec(spec, 'a'*64, spec['tooling_sha256']), (heads, None))
+        with_prebuilt = dict(heads, **{'kernel/xiaomi/klimt-prebuilt': '5'*40})
+        self.assertEqual(validate_spec(dict(spec, heads=with_prebuilt), 'a'*64, spec['tooling_sha256']), (with_prebuilt, None))
         for changed in (dict(spec, audit_repository='/tmp'), dict(spec, tooling_sha256={}),
+                        dict(spec, heads={'device/xiaomi/klimt': '2'*40, 'kernel/xiaomi/klimt-prebuilt': '5'*40}),
+                        dict(spec, heads=dict(with_prebuilt, **{'kernel/xiaomi/klimt-prebuilt': '17.0'})),
                         dict(spec, heads=dict(heads, **{'kernel/xiaomi/klimt': self.HEAD})),
                         dict(spec, heads=dict(heads, **{'frameworks/base': '3'*40})),
                         dict(spec, heads={'vendor/xiaomi/klimt': '4'*40}),

@@ -89,6 +89,10 @@ python3 -B $P/upstream_kernel_control.py 20261119 --control 20261118 \
 build, without a sync. The platform patch level and every ROM project therefore stay those of the control, so a
 dirty flash back to the control remains possible. The specification has the same schema as a kernel candidate,
 but `heads` is exactly `device/xiaomi/klimt` and `vendor/xiaomi/klimt`, and there is **no** `audit_repository`.
+`heads` may also name `kernel/xiaomi/klimt-prebuilt` when a vendor blob needs its matching vendor kernel module
+(owner decision 2026-12-04, for the OS4.0.7.0 Mali kbase module). The kernel source stays at the control pin.
+From then on `freeze` always takes the module prebuilts from iowaz's private copy, which has misakazip's full
+history.
 
 `prepare.py candidate <build> --previous <control> --candidate-spec /absolute/vendor-candidate.json` checks
 that both heads are checked out in the tree and descend from the control pins. It also checks that the kernel and

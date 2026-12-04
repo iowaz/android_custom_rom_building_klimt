@@ -89,13 +89,15 @@ class CandidateFlow(unittest.TestCase):
 
 class VendorCandidateFlow(unittest.TestCase):
     """2026-12-04: device + vendor on the frozen control, kernel unchanged, nothing fetched or checked out."""
-    def flow(self, dry=False, foreign=False, descends=True, bundle_changed=False, live_vendor=None):
+    def flow(self, dry=False, foreign=False, descends=True, bundle_changed=False, live_vendor=None, prebuilt=False):
         temp=tempfile.TemporaryDirectory();self.addCleanup(temp.cleanup);root=Path(temp.name)
         source=root/'src';source.mkdir();logs=root/'logs';logs.mkdir()
         snapshot=root/'control.xml';snapshot.write_text('<manifest/>')
         V=frozen_candidate.VENDOR
-        old={kernel_contract.KERNEL:'a'*40,kernel_contract.DEVICE:'b'*40,V:'c'*40,'frameworks/base':'d'*40}
+        P=frozen_candidate.PREBUILT
+        old={kernel_contract.KERNEL:'a'*40,kernel_contract.DEVICE:'b'*40,V:'c'*40,P:'7'*40,'frameworks/base':'d'*40}
         changes={kernel_contract.DEVICE:'e'*40,V:'f'*40}
+        if prebuilt:changes[P]='8'*40
         actual=dict(old,**changes)
         if live_vendor:actual[V]=live_vendor
         calls=[];cleaned=[];tooling={'reviewed.py':'f'*64}
@@ -134,6 +136,16 @@ class VendorCandidateFlow(unittest.TestCase):
         self.assertEqual(sorted(c[2] for c in calls),sorted([old[kernel_contract.DEVICE],old[frozen_candidate.VENDOR]]))
         self.assertFalse(any(c[0] in ('fetch','checkout','reset','push') for c in calls))
         self.assertEqual(len(cleaned),3)
+
+    def test_vendor_candidate_may_move_the_module_prebuilts(self):
+        prep,calls,changes,cleaned,old=self.flow(prebuilt=True)
+        record=json.loads((prep.out/'CANDIDATE.json').read_text())
+        self.assertEqual(record['heads'],changes)
+        self.assertIn(frozen_candidate.PREBUILT,record['heads'])
+        self.assertEqual(sorted(c[2] for c in calls),sorted(old[p] for p in changes))
+        self.assertEqual(old[kernel_contract.KERNEL],record['effective_control_heads'][kernel_contract.KERNEL])
+        self.assertEqual(len(cleaned),4)
+        self.assertFalse(any(c[0] in ('fetch','checkout','reset','push') for c in calls))
 
     def test_vendor_candidate_dry_run_writes_nothing(self):
         prep,calls,_,_,_=self.flow(dry=True)

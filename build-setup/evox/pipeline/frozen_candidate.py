@@ -15,19 +15,24 @@ ALLOWED = {kernel_contract.KERNEL, kernel_contract.DEVICE}
 # vendor repository move; the kernel stays at the control pin, so no kernel audit or repository is involved.
 VENDOR = 'vendor/xiaomi/klimt'
 VENDOR_ALLOWED = {kernel_contract.DEVICE, VENDOR}
+# Owner decision 2026-12-04: a vendor candidate may also move the vendor kernel module prebuilts (a module swap that
+# pairs with a vendor blob, e.g. the Mali kbase module with libGLES_mali). The kernel source still stays at the pin.
+PREBUILT = 'kernel/xiaomi/klimt-prebuilt'
+VENDOR_SETS = (VENDOR_ALLOWED, VENDOR_ALLOWED | {PREBUILT})
 
 
 def validate_spec(spec, baseline_sha, tooling):
     """(heads, audit repository) of a candidate specification. The audit repository is None for a vendor
-    candidate (heads exactly device and vendor)."""
+    candidate (heads exactly device and vendor, optionally the module prebuilts)."""
     if spec.get('schema') != 1 or spec.get('baseline_sha256') != baseline_sha:
         raise ValueError('Candidate baseline digest missing/mismatched')
     changes = spec.get('heads', {})
-    if set(changes) not in (ALLOWED, VENDOR_ALLOWED) or any(not re.fullmatch(r'[0-9a-f]{40}', str(h)) for h in changes.values()):
-        raise ValueError('Candidate allowlist is exactly kernel and device (or device and vendor), with immutable heads')
+    if set(changes) not in (ALLOWED, *VENDOR_SETS) or any(not re.fullmatch(r'[0-9a-f]{40}', str(h)) for h in changes.values()):
+        raise ValueError('Candidate allowlist is exactly kernel and device (or device and vendor, optionally the '
+                         'module prebuilts), with immutable heads')
     if spec.get('tooling_sha256') != tooling:
         raise ValueError('Candidate tooling differs from reviewed tooling')
-    if set(changes) == VENDOR_ALLOWED:
+    if set(changes) in VENDOR_SETS:
         if 'audit_repository' in spec:
             raise ValueError('A vendor candidate keeps the control kernel and takes no audit repository')
         return changes, None
@@ -38,8 +43,9 @@ def validate_spec(spec, baseline_sha, tooling):
 
 
 def run_vendor(prep, spec_path, changes):
-    """Vendor candidate: the device and vendor commits are already checked out in the build tree (local, not
-    fetched). Both must descend from the control pins; every other project, the kernel included, must be at the
+    """Vendor candidate: the device and vendor commits (and optionally a module prebuilts commit) are already checked
+    out in the build tree (local, not fetched). Each must descend from its control pin; every other project, the
+    kernel source included, must be at the
     control's effective head; the ROM patch bundle must be unchanged and FINAL. Nothing is checked out."""
     import controller
     from prepare import git, clean, sha256, DEVICE, M, S
@@ -51,7 +57,7 @@ def run_vendor(prep, spec_path, changes):
     baseline_bundle = prep.bundle(frozen[DEVICE])
     if prep.bundle(changes[DEVICE]) != baseline_bundle:
         raise RuntimeError('Frozen candidate may not change the ROM patch bundle')
-    for project in (DEVICE, VENDOR):
+    for project in [p for p in (DEVICE, VENDOR, PREBUILT) if p in changes]:
         if git(S/project, 'merge-base', '--is-ancestor', frozen[project], changes[project], check=False).returncode:
             raise RuntimeError(f'{project} candidate {changes[project]} does not descend from the control pin {frozen[project]}')
     expected.update(changes)
@@ -64,6 +70,8 @@ def run_vendor(prep, spec_path, changes):
         clean(M)
         clean(S/DEVICE)
         clean(S/VENDOR)
+        if PREBUILT in changes:
+            clean(S/PREBUILT)
         controller.live_heads(expected)
         apply = subprocess.run(['python3', '-B', str(S/DEVICE/'patches/apply.py'), str(S), '--check'], capture_output=True, text=True)
         import ready

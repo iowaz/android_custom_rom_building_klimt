@@ -1,10 +1,11 @@
 # Building Evolution X for the Xiaomi 15T Pro (klimt)
 
-Current phone build: **[20261127](docs/20261127.md)**, an upstream refresh from 20261121 with the
-Evolver keybox monitor hand-ported again. Full image verification passed after the sepolicy pin moved.
-The no-wipe slot B update and reboot succeeded on 2026-11-28. The Android ID was preserved; the
-package list changed only by upstream clock packages.
-The previous build **[20261121](docs/20261121.md)** and its ZIP are the boot-tested fallback.
+Current phone build: **[20261204.2](docs/20261204.2.md)**, the 20261130 sources with vendor and odm blobs
+from OS4.0.7.0 (195 entries kept at OS3.0.335). Full image verification passed. The no-wipe slot B update and
+reboot succeeded on 2026-12-04; the Android ID and all 703 package UIDs were preserved.
+The previous build **[20261130](docs/20261130.md)** and its ZIP are the boot-tested fallback (equal security
+patch levels, so a no-wipe flash back works).
+The earlier **[20261127](docs/20261127.md)** and **[20261121](docs/20261121.md)** are also boot-tested.
 The earlier **[20261118](docs/20261118.md)** is also boot-tested.
 The older **[20261113.3](docs/20261113.3.md)** is also boot-tested.
 It contains the consolidated keybox monitor, with revised manual checks, scheduling, notifications,

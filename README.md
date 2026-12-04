@@ -1,11 +1,11 @@
 # Building Evolution X for the Xiaomi 15T Pro (klimt)
 
-Current phone build: **[20261204.2](docs/20261204.2.md)**, the 20261130 sources with vendor and odm blobs
-from OS4.0.7.0 (195 entries kept at OS3.0.335). Full image verification passed. The no-wipe slot B update and
-reboot succeeded on 2026-12-04; the Android ID and all 703 package UIDs were preserved.
-The newest build **[20261204.3](docs/20261204.3.md)** adds the OS4.0.7.0 Mali GLES driver and kbase module;
-it passed full image verification but is not flashed yet.
-The previous build **[20261130](docs/20261130.md)** and its ZIP are the boot-tested fallback (equal security
+Current phone build: **[20261204.3](docs/20261204.3.md)**, 20261204.2 plus the OS4.0.7.0 Mali GLES driver, its
+matching kbase module and `libn3d_tuning.so`. Full image verification passed. The no-wipe slot B update and reboot
+succeeded on 2026-12-04; the Android ID and all 703 package UIDs were preserved.
+The previous build **[20261204.2](docs/20261204.2.md)** (OS4.0.7.0 vendor and odm blobs, OS3.0.335 GPU) and its ZIP
+are the boot-tested fallback.
+The build before it, **[20261130](docs/20261130.md)**, is also boot-tested (equal security
 patch levels, so a no-wipe flash back works).
 The earlier **[20261127](docs/20261127.md)** and **[20261121](docs/20261121.md)** are also boot-tested.
 The earlier **[20261118](docs/20261118.md)** is also boot-tested.

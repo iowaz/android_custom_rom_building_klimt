@@ -560,7 +560,8 @@ CONFIG_LOCALVERSION="-android15-8-gf6a5b29f9fe5-ab31"
         self.assertEqual(set(projects),set(prepare.KLIMT))
         self.assertEqual(projects['device/xiaomi/klimt'],{'name':'android_device_xiaomi_klimt','path':'device/xiaomi/klimt','remote':'iowaz','revision':'cnb'})
         old={p.get('path'):p.attrib for p in ET_parse(self.LIVE31).findall('project')}
-        for p in ('kernel/xiaomi/klimt','kernel/xiaomi/klimt-prebuilt','vendor/xiaomi/klimt'):self.assertEqual(projects[p],old[p])
+        for p in ('kernel/xiaomi/klimt','vendor/xiaomi/klimt'):self.assertEqual(projects[p],old[p])
+        self.assertEqual(projects['kernel/xiaomi/klimt-prebuilt'],{'name':'android_kernel_xiaomi_klimt-prebuilt','path':'kernel/xiaomi/klimt-prebuilt','remote':'iowaz','revision':'17.0','clone-depth':'1'})
         for p in ('hardware/xiaomi','device/mediatek/sepolicy_vndr'):
             self.assertEqual((projects[p]['remote'],projects[p]['revision'],projects[p]['name']),('github','lineage-24.0',old[p]['name']))
         self.assertEqual([i.get('name') for i in root.findall('include')],['default.xml'])

@@ -95,8 +95,8 @@ def _project(element):
     return '  <project ' + ' '.join(f'{k}="{escape(v, {chr(34): "&quot;"})}"' for k, v in element.attrib.items()) + ' />\n'
 
 def live_manifest(previous_text):
-    """The local live manifest: Evolution X default.xml plus the klimt projects only. Device: iowaz cnb. Kernel,
-    kernel-prebuilt and vendor: exactly as in the previous live manifest. hardware/xiaomi and
+    """The local live manifest: Evolution X default.xml plus the klimt projects only. Device: iowaz cnb. Kernel and
+    vendor: exactly as in the previous live manifest. Kernel-prebuilt: iowaz 17.0. hardware/xiaomi and
     device/mediatek/sepolicy_vndr: LineageOS lineage-24.0. No extend-project: no ROM-source forks."""
     root = ET.fromstring(previous_text.encode())
     keep = {}
@@ -115,6 +115,10 @@ def live_manifest(previous_text):
            '  <remote name="iowaz" fetch="https://github.com/iowaz" />\n',
            '  <remote name="misakazip" fetch="https://github.com/misakazip-dev" />\n',
            f'  <project name="android_device_xiaomi_klimt" path="{DEVICE}" remote="iowaz" revision="cnb" />\n']
+    # Owner decision 2026-12-04: the module prebuilts follow iowaz's private copy (branch 17.0), which carries the
+    # OS4.0.7.0 Mali kbase module the vendor blobs need. misakazip's old pin would sync it back to the .335 module.
+    keep[PREBUILT] = ET.Element('project', {'name': 'android_kernel_xiaomi_klimt-prebuilt', 'path': PREBUILT,
+                                            'remote': 'iowaz', 'revision': '17.0', 'clone-depth': '1'})
     out += [_project(keep[p]) for p in (KERNEL, PREBUILT, VENDOR)]
     out += [f'  <project path="{p}" name="{n}" remote="github" revision="lineage-24.0" />\n' for p, n in LINEAGE_DEPS.items()]
     out.append('</manifest>\n')

@@ -10,20 +10,78 @@ import paths
 import kernel_contract
 
 ALLOWED = {kernel_contract.KERNEL, kernel_contract.DEVICE}
+# Owner decision 2026-12-04: a vendor blob refresh is built on the frozen control's sources (no sync, so the
+# platform patch level and every ROM project stay those of the control). Only the device tree and the private
+# vendor repository move; the kernel stays at the control pin, so no kernel audit or repository is involved.
+VENDOR = 'vendor/xiaomi/klimt'
+VENDOR_ALLOWED = {kernel_contract.DEVICE, VENDOR}
 
 
 def validate_spec(spec, baseline_sha, tooling):
+    """(heads, audit repository) of a candidate specification. The audit repository is None for a vendor
+    candidate (heads exactly device and vendor)."""
     if spec.get('schema') != 1 or spec.get('baseline_sha256') != baseline_sha:
         raise ValueError('Candidate baseline digest missing/mismatched')
     changes = spec.get('heads', {})
-    if set(changes) != ALLOWED or any(not re.fullmatch(r'[0-9a-f]{40}', str(h)) for h in changes.values()):
-        raise ValueError('Candidate allowlist is exactly kernel and device, with immutable heads')
+    if set(changes) not in (ALLOWED, VENDOR_ALLOWED) or any(not re.fullmatch(r'[0-9a-f]{40}', str(h)) for h in changes.values()):
+        raise ValueError('Candidate allowlist is exactly kernel and device (or device and vendor), with immutable heads')
     if spec.get('tooling_sha256') != tooling:
         raise ValueError('Candidate tooling differs from reviewed tooling')
+    if set(changes) == VENDOR_ALLOWED:
+        if 'audit_repository' in spec:
+            raise ValueError('A vendor candidate keeps the control kernel and takes no audit repository')
+        return changes, None
     audit = Path(spec.get('audit_repository', ''))
     if not audit.is_absolute() or not audit.is_dir():
         raise ValueError('An existing absolute audit repository is required')
     return changes, audit
+
+
+def run_vendor(prep, spec_path, changes):
+    """Vendor candidate: the device and vendor commits are already checked out in the build tree (local, not
+    fetched). Both must descend from the control pins; every other project, the kernel included, must be at the
+    control's effective head; the ROM patch bundle must be unchanged and FINAL. Nothing is checked out."""
+    import controller
+    from prepare import git, clean, sha256, DEVICE, M, S
+    record = prep.out / 'CANDIDATE.json'
+    if record.exists() or any(prep.out.glob('*.json')):
+        raise RuntimeError('Candidate preparation record already exists')
+    frozen = controller.manifest_heads(prep.snapshot.read_bytes())
+    expected = controller.expected_heads(frozen)
+    baseline_bundle = prep.bundle(frozen[DEVICE])
+    if prep.bundle(changes[DEVICE]) != baseline_bundle:
+        raise RuntimeError('Frozen candidate may not change the ROM patch bundle')
+    for project in (DEVICE, VENDOR):
+        if git(S/project, 'merge-base', '--is-ancestor', frozen[project], changes[project], check=False).returncode:
+            raise RuntimeError(f'{project} candidate {changes[project]} does not descend from the control pin {frozen[project]}')
+    expected.update(changes)
+    with contextlib.ExitStack() as stack:
+        for directory in sorted(set(paths.LOGS.glob('*')) | {paths.for_build(prep.build)['logs']}):
+            if paths.is_build(directory.name):
+                stack.enter_context(controller.lock(directory/'source.lock'))
+        if controller.foreign_processes():
+            raise RuntimeError('A build/extraction is active')
+        clean(M)
+        clean(S/DEVICE)
+        clean(S/VENDOR)
+        controller.live_heads(expected)
+        apply = subprocess.run(['python3', '-B', str(S/DEVICE/'patches/apply.py'), str(S), '--check'], capture_output=True, text=True)
+        import ready
+        if not ready.bundle_final(apply.returncode, apply.stdout, baseline_bundle):
+            raise RuntimeError('Existing patch bundle is not FINAL')
+        if prep.dry:
+            print('Vendor candidate preflight passed; no label/freeze performed')
+            return
+        prep.out.mkdir(parents=True, exist_ok=True)
+        data = dict(schema=1, mode='frozen-candidate-vendor', build=prep.build, previous=prep.previous,
+                    baseline=str(prep.snapshot), baseline_sha256=sha256(prep.snapshot),
+                    heads=changes, effective_control_heads=controller.expected_heads(frozen),
+                    audit_repository=None, spec_path=str(spec_path), spec_sha256=sha256(spec_path),
+                    tooling_sha256=controller.tooling_hashes(),
+                    control_freeze_utc=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), published=False)
+        with record.open('x') as f:
+            json.dump(data, f, indent=2)
+        print(record)
 
 
 def run(prep, spec_path):
@@ -32,6 +90,8 @@ def run(prep, spec_path):
     spec_path = Path(spec_path).resolve()
     spec = json.loads(spec_path.read_text())
     changes, audit = validate_spec(spec, sha256(prep.snapshot), controller.tooling_hashes())
+    if audit is None:
+        return run_vendor(prep, spec_path, changes)
     record = prep.out / 'CANDIDATE.json'
     if record.exists() or any(prep.out.glob('*.json')):
         raise RuntimeError('Candidate preparation record already exists')

@@ -85,3 +85,66 @@ class CandidateFlow(unittest.TestCase):
                 prep.require('label')
                 with self.assertRaisesRegex(RuntimeError,'label'):prep.require('freeze')
                 (out/'LABEL.json').write_text('{}');prep.require('freeze')
+
+
+class VendorCandidateFlow(unittest.TestCase):
+    """2026-12-04: device + vendor on the frozen control, kernel unchanged, nothing fetched or checked out."""
+    def flow(self, dry=False, foreign=False, descends=True, bundle_changed=False, live_vendor=None):
+        temp=tempfile.TemporaryDirectory();self.addCleanup(temp.cleanup);root=Path(temp.name)
+        source=root/'src';source.mkdir();logs=root/'logs';logs.mkdir()
+        snapshot=root/'control.xml';snapshot.write_text('<manifest/>')
+        V=frozen_candidate.VENDOR
+        old={kernel_contract.KERNEL:'a'*40,kernel_contract.DEVICE:'b'*40,V:'c'*40,'frameworks/base':'d'*40}
+        changes={kernel_contract.DEVICE:'e'*40,V:'f'*40}
+        actual=dict(old,**changes)
+        if live_vendor:actual[V]=live_vendor
+        calls=[];cleaned=[];tooling={'reviewed.py':'f'*64}
+        spec=root/'spec.json';spec.write_text(json.dumps(dict(schema=1,baseline_sha256=prepare.sha256(snapshot),
+             heads=changes,tooling_sha256=tooling)))
+        bundles={old[kernel_contract.DEVICE]:{'frameworks/base':{'base':'0'*40,'final_head':'d'*40}},
+                 changes[kernel_contract.DEVICE]:{'frameworks/base':{'base':'0'*40,'final_head':'9'*40 if bundle_changed else 'd'*40}}}
+        prep=SimpleNamespace(snapshot=snapshot,out=root/'preparation',build='20261205',previous='20261130',dry=dry,
+                             bundle=lambda rev:copy.deepcopy(bundles[rev]))
+        def source_git(project,*args,**kwargs):
+            calls.append(args)
+            if args[:2]==('merge-base','--is-ancestor'):return SimpleNamespace(returncode=0 if descends else 1)
+            raise AssertionError(args)
+        def live(expected):
+            if expected!=actual:raise RuntimeError('Live heads differ')
+        layout=lambda b:dict(logs=logs/b,preparation=root/'previous'/b)
+        with contextlib.ExitStack() as stack:
+            mocks={'prepare.S':source,'prepare.M':root/'manifests','prepare.git':source_git,'prepare.clean':cleaned.append,
+                   'controller.manifest_heads':lambda b:copy.deepcopy(old),'controller.expected_heads':lambda f:copy.deepcopy(f),
+                   'controller.tooling_hashes':lambda:tooling,'controller.live_heads':live,
+                   'controller.foreign_processes':lambda:['active'] if foreign else [],
+                   'controller.lock':lambda p:contextlib.nullcontext(),'paths.LOGS':logs,'paths.for_build':layout,
+                   'frozen_candidate.subprocess.check_output':lambda *a,**kw:self.fail('no audit repository may be read'),
+                   'frozen_candidate.subprocess.run':lambda *a,**kw:SimpleNamespace(returncode=0,stdout='FINAL frameworks/base\n',stderr='')}
+            for name,value in mocks.items():stack.enter_context(patch(name,value))
+            frozen_candidate.run(prep,spec)
+        return prep,calls,changes,cleaned,old
+
+    def test_vendor_candidate_records_control_and_touches_nothing(self):
+        prep,calls,changes,cleaned,old=self.flow()
+        record=json.loads((prep.out/'CANDIDATE.json').read_text())
+        self.assertEqual(record['mode'],'frozen-candidate-vendor')
+        self.assertEqual(record['heads'],changes)
+        self.assertIsNone(record['audit_repository'])
+        self.assertEqual(record['effective_control_heads'],old)
+        self.assertEqual(sorted(c[2] for c in calls),sorted([old[kernel_contract.DEVICE],old[frozen_candidate.VENDOR]]))
+        self.assertFalse(any(c[0] in ('fetch','checkout','reset','push') for c in calls))
+        self.assertEqual(len(cleaned),3)
+
+    def test_vendor_candidate_dry_run_writes_nothing(self):
+        prep,calls,_,_,_=self.flow(dry=True)
+        self.assertFalse((prep.out/'CANDIDATE.json').exists())
+
+    def test_vendor_candidate_refusals(self):
+        for kwargs,message in ((dict(descends=False),'does not descend'),(dict(bundle_changed=True),'patch bundle'),
+                               (dict(foreign=True),'build/extraction'),(dict(live_vendor='9'*40),'Live heads differ')):
+            with self.subTest(**kwargs),self.assertRaisesRegex(RuntimeError,message):
+                self.flow(**kwargs)
+
+
+if __name__=='__main__':
+    unittest.main()

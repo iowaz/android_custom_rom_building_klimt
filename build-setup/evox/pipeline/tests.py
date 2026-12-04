@@ -722,6 +722,19 @@ class KernelContract(unittest.TestCase):
                 with self.subTest(changed=changed), self.assertRaises(ValueError):
                     validate_spec(changed, 'a'*64, spec['tooling_sha256'])
 
+    def test_vendor_candidate_takes_device_and_vendor_only_and_no_audit(self):
+        from frozen_candidate import validate_spec
+        heads = {'device/xiaomi/klimt': '2'*40, 'vendor/xiaomi/klimt': '4'*40}
+        spec = dict(schema=1, baseline_sha256='a'*64, tooling_sha256={'x.py': 'b'*64}, heads=heads)
+        self.assertEqual(validate_spec(spec, 'a'*64, spec['tooling_sha256']), (heads, None))
+        for changed in (dict(spec, audit_repository='/tmp'), dict(spec, tooling_sha256={}),
+                        dict(spec, heads=dict(heads, **{'kernel/xiaomi/klimt': self.HEAD})),
+                        dict(spec, heads=dict(heads, **{'frameworks/base': '3'*40})),
+                        dict(spec, heads={'vendor/xiaomi/klimt': '4'*40}),
+                        dict(spec, heads=dict(heads, **{'vendor/xiaomi/klimt': 'cnb'}))):
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                validate_spec(changed, 'a'*64, spec['tooling_sha256'])
+
 class CandidateGates(unittest.TestCase):
     def test_abi_graph_requires_all_retained_symbols(self):
         import abi_analysis

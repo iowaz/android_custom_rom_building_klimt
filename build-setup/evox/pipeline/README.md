@@ -83,6 +83,21 @@ python3 -B $P/upstream_kernel_control.py 20261119 --control 20261118 \
   --control-refresh /mnt/d/android_rom_building/diagnostics/builds/20261119/control-refresh01/CONTROL_REFRESH.json
 ```
 
+### Vendor blob candidates
+
+**Owner decision, 2026-12-04:** a vendor blob refresh is built on the frozen sources of a flashed control
+build, without a sync. The platform patch level and every ROM project therefore stay those of the control, so a
+dirty flash back to the control remains possible. The specification has the same schema as a kernel candidate,
+but `heads` is exactly `device/xiaomi/klimt` and `vendor/xiaomi/klimt`, and there is **no** `audit_repository`.
+
+`prepare.py candidate <build> --previous <control> --candidate-spec /absolute/vendor-candidate.json` checks
+that both heads are checked out in the tree and descend from the control pins. It also checks that the kernel and
+every other project are at the control's effective heads, that the ROM patch bundle is unchanged and FINAL, and
+that the device, vendor and manifest checkouts are clean. It fetches and checks out nothing, and writes
+`CANDIDATE.json` with mode `frozen-candidate-vendor`. Then run `label` and `freeze` as usual, followed by
+`ready.py` (no kernel evidence: the kernel is the control's) and `start.sh`. Changed vendor blobs make readiness
+choose full verification.
+
 ### Ordinary upstream builds
 
 For the owner-requested local keybox feature, `local_rom_control.py` validates the

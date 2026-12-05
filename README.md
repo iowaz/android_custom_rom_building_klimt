@@ -1,13 +1,13 @@
 # Building Evolution X for the Xiaomi 15T Pro (klimt)
 
-Current phone build: **[20261204.3](docs/20261204.3.md)**, 20261204.2 plus the OS4.0.7.0 Mali GLES driver, its
-matching kbase module and `libn3d_tuning.so`. Full image verification passed. The no-wipe slot B update and reboot
-succeeded on 2026-12-04; the Android ID and all 703 package UIDs were preserved.
-The newest build, **[20261204.4](docs/20261204.4.md)**, is an Evolution X / LineageOS / AOSP refresh without the
-TrickyStore keybox monitor. It passed full image verification and is not flashed yet. Its platform patch level is
-`2026-12-01`, so a no-wipe flash back to 20261204.3 after it would be a patch-level downgrade.
-The previous build **[20261204.2](docs/20261204.2.md)** (OS4.0.7.0 vendor and odm blobs, OS3.0.335 GPU) and its ZIP
-are the boot-tested fallback.
+Current phone build: **[20261204.4](docs/20261204.4.md)**, an Evolution X / LineageOS / AOSP refresh of 20261204.3
+without the TrickyStore keybox monitor. Full image verification passed. The no-wipe slot B update and reboot
+succeeded on 2026-12-05; the Android ID and all 703 package UIDs were preserved. Its platform patch level is
+`2026-12-01`, so a no-wipe flash back to an older build is a patch-level downgrade.
+The previous build **[20261204.3](docs/20261204.3.md)** (20261204.2 plus the OS4.0.7.0 Mali GLES driver, its matching
+kbase module and `libn3d_tuning.so`) and its ZIP are the boot-tested fallback, at platform patch level `2026-11-01`.
+The build before it, **[20261204.2](docs/20261204.2.md)** (OS4.0.7.0 vendor and odm blobs, OS3.0.335 GPU), is also
+boot-tested.
 The build before it, **[20261130](docs/20261130.md)**, is also boot-tested (equal security
 patch levels, so a no-wipe flash back works).
 The earlier **[20261127](docs/20261127.md)** and **[20261121](docs/20261121.md)** are also boot-tested.

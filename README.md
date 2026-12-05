@@ -3,6 +3,9 @@
 Current phone build: **[20261204.3](docs/20261204.3.md)**, 20261204.2 plus the OS4.0.7.0 Mali GLES driver, its
 matching kbase module and `libn3d_tuning.so`. Full image verification passed. The no-wipe slot B update and reboot
 succeeded on 2026-12-04; the Android ID and all 703 package UIDs were preserved.
+The newest build, **[20261204.4](docs/20261204.4.md)**, is an Evolution X / LineageOS / AOSP refresh without the
+TrickyStore keybox monitor. It passed full image verification and is not flashed yet. Its platform patch level is
+`2026-12-01`, so a no-wipe flash back to 20261204.3 after it would be a patch-level downgrade.
 The previous build **[20261204.2](docs/20261204.2.md)** (OS4.0.7.0 vendor and odm blobs, OS3.0.335 GPU) and its ZIP
 are the boot-tested fallback.
 The build before it, **[20261130](docs/20261130.md)**, is also boot-tested (equal security
@@ -76,7 +79,7 @@ There are no ROM-source forks since 2026-11-04. The owner's rules:
 - **Builds are named by date from 2026-11-04**: `20261105`, and `20261105.2` for a second build the same day.
   evox1 to evox31 keep their names.
 
-The device patch bundle contains 17 patches in 12 projects. klimt's build adaptations include the HIDL `light@2.0` drop and AIDL-only
+The device patch bundle contains 15 patches in 11 projects. klimt's build adaptations include the HIDL `light@2.0` drop and AIDL-only
 `blank_screen` (hardware/interfaces; the build fails without them), the SMPTE 2094-50 guard (frameworks/native;
 the A15 MediaTek mapper doesn't list it) and the MIUI boot jar packages (build/soong). The rest is the personal
 layer, in build/make, build/soong, vendor/lineage, lineage-sdk, packages/apps/Settings, packages/apps/Updater,
@@ -85,14 +88,9 @@ fixed fingerprint). SystemUI also keeps the charging animation off the always-on
 device/lineage/sepolicy restricts the adb-root domain to debug builds. The two init marker commits
 (system/core) were dropped with the forks. The old iowaz forks only serve the snapshots up to evox31.
 
-The local source also carries the owner-requested [scheduled keybox monitor](docs/designs/keybox-monitor.md)
-in the device patch bundle. [20261113](docs/20261113.md) introduced the feature and booted;
-[20261113.2](docs/20261113.2.md) contains the requested follow-up revisions. Real standby,
-timing and recovery acceptance remains pending for the revised implementation.
-The keybox feature is consolidated into one framework patch and one Evolver patch.
-All 15 unrelated patches and both final source trees are unchanged;
-[replay/tree evidence](docs/evidence/keybox-monitor-consolidated/CONSOLIDATION.json) is retained.
-The cancelled attempt stays stopped; fresh preparation is required for a future build.
+From [20261113](docs/20261113.md) to [20261204.3](docs/20261204.3.md) the bundle also carried the owner-requested
+[scheduled keybox monitor](docs/designs/keybox-monitor.md) (one frameworks/base and one Evolver patch). The owner
+no longer uses TrickyStore, and it was dropped in [20261204.4](docs/20261204.4.md).
 
 ### Without access to the private repositories
 

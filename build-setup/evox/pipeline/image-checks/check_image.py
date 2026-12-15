@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 
 MODES={'policy','patch_packaging','private_compatibility','health_semantics','gms_themes_apps','doze_packaging','install_integrity'}
 KERNEL_MODULE_FILE=re.compile(r'(?:vendor|system|odm)_dlkm/lib/modules/(?:[^/]+\.ko|modules\.(?:alias|dep|load|softdep|blocklist|options|load\.recovery|load\.charger))')
-REF_SHA='1d6236e663f033f250d2827c17138ff241e70359bb7ad3312405b7e1fddec951'
+REF_SHA='7a6797a15c4721ca40280ad8fc33a98b752e07c11c28122f1ec1aa3968b2bdb7'
 S=Path('/mnt/wsl/evox/src');P=S/'out/target/product/klimt'
 class Defect(RuntimeError):pass
 class ToolFailure(RuntimeError):pass

@@ -651,8 +651,8 @@
   "themeicons_limit": "No IconPack or ThemeIcons name match was present in the accepted extraction; no unproven old install path is asserted."
  },
  "upstream_heads": {
-  "libcore": "4ebfb391ee0109d16abe6e2bc965724b940928c5",
-  "system/sepolicy": "41b3c89ca6e587b55510d3ff86988acd6442bf9e",
+  "libcore": "13a47e53a9ac5072e65580636d4d002935e80294",
+  "system/sepolicy": "ee38b579ab7a210976707c7d89425ce268fdc334",
   "system/memory/libdmabufheap": "57925b760460430b1424bf0fa4cb0ffe001b9cfd"
  },
  "allowed_duplicate_packages": {

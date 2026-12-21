@@ -652,7 +652,7 @@
  },
  "upstream_heads": {
   "libcore": "13a47e53a9ac5072e65580636d4d002935e80294",
-  "system/sepolicy": "ee38b579ab7a210976707c7d89425ce268fdc334",
+  "system/sepolicy": "d615f412583f0fc051ef6969fd1e6d07dcca343b",
   "system/memory/libdmabufheap": "57925b760460430b1424bf0fa4cb0ffe001b9cfd"
  },
  "allowed_duplicate_packages": {

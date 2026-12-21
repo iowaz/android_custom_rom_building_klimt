@@ -7,6 +7,6 @@
   "passed": true,
   "host": "posix",
   "scope": "helper/negative fixture tests only; no actual EVOX17 image verification performed",
-  "check_image_py_sha256": "57e72693c64622996ae2ce56c0c3268ec9a4c100f0a79ea46acf19c976aafecd",
+  "check_image_py_sha256": "c979c8563c51bc681f557cee8bd7e69c673c979f40be16b52dbd909cc6777124",
   "host_detail": "WSL Ubuntu-24.04 (Linux)"
 }

@@ -17,6 +17,8 @@ n=$(grep -c '^(genfscon sysfs .*sysfs_wakeup' $CIL); echo "     sysfs_wakeup gen
 want=148
 source "$(dirname "$(realpath "$0")")/build-profile.sh"
 if build_at_least 28; then want=239; fi
+# 20261214 takes sepolicy_vndr 7768689a: 4f69014 labels two MT8168 wakeup sources (188 entries), 188 + 53 = 241.
+if [ -z "$BUILD_SEQ" ] && [ "${BUILD_PROFILE%%.*}" -ge 20261214 ]; then want=241; fi
 ok "54 new sysfs_wakeup genfscon (94 -> 148)" "[ $n -eq $want ]"
 for p in /devices/platform/1c01a000.spmi/spmi-0/0-04/wakeup /devices/virtual/gpsmdl-agent/gpsmdl-agent/wakeup \
          /devices/platform/battery-manager/power_supply/battery/wakeup /devices/platform/soc/13ab0000.i2c/i2c-7/7-0033/wakeup \

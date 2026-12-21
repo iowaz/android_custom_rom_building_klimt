@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 
 MODES={'policy','patch_packaging','private_compatibility','health_semantics','gms_themes_apps','doze_packaging','install_integrity'}
 KERNEL_MODULE_FILE=re.compile(r'(?:vendor|system|odm)_dlkm/lib/modules/(?:[^/]+\.ko|modules\.(?:alias|dep|load|softdep|blocklist|options|load\.recovery|load\.charger))')
-REF_SHA='7a6797a15c4721ca40280ad8fc33a98b752e07c11c28122f1ec1aa3968b2bdb7'
+REF_SHA='4f163df0402548ca6f07595987399927647516d746fa3fc48636448f677d2e9b'
 S=Path('/mnt/wsl/evox/src');P=S/'out/target/product/klimt'
 class Defect(RuntimeError):pass
 class ToolFailure(RuntimeError):pass
@@ -560,26 +560,44 @@ def gms_themes_apps(c):
   c.need('GMS source real binary '+str(p.relative_to(S)),p.read_bytes()[:4]==b'PK\x03\x04')
   c.identify(p)
   with zipfile.ZipFile(p) as z:c.need('GMS source binary manifest '+p.name,'AndroidManifest.xml' in z.namelist())
- theme=c.module('AxThemeStore','system_ext/priv-app/AxThemeStore/AxThemeStore.apk','packages/apps/ThemeStore')
+ # 20261221: upstream replaced AxThemeStore (com.android.axion.axthemestore, one exported MainActivity) with crDroid's
+ # ThemeStore: one private activity per picker, opened by Settings/Evolver through the shared system uid.
+ package='com.crdroid.themestore'
+ theme=c.module('ThemeStore','system_ext/priv-app/ThemeStore/ThemeStore.apk','packages/apps/ThemeStore')
  manifest=c.run([c.tool('aapt2'),'dump','xmltree',str(c.image(theme['_relative'])),'--file','AndroidManifest.xml'],'ThemeStore-manifest')
- c.need('ThemeStore packaged identity','com.android.axion.axthemestore' in manifest and 'android.uid.system' in manifest)
- c.need('ThemeStore compiled explicit activity exists','MainActivity' in manifest and 'exported' in manifest)
- c.need('ThemeStore resolved private provider','${applicationId}' not in manifest and 'com.android.axion.axthemestore.fileprovider' in manifest)
- permissions=c.module('privapp-permissions-axthemestore','system_ext/etc/permissions/privapp-permissions-axthemestore.xml','packages/apps/ThemeStore')
- root=ET.parse(c.image(permissions['_relative'])).getroot();grants=root.findall("privapp-permissions[@package='com.android.axion.axthemestore']/permission")
- c.need('ThemeStore actual install grants',{'android.permission.INSTALL_PACKAGES','android.permission.DELETE_PACKAGES','android.permission.QUERY_ALL_PACKAGES'}<={p.get('name') for p in grants})
+ c.need('ThemeStore packaged identity',f'package="{package}"' in manifest and 'android.uid.system' in manifest)
+ c.need('ThemeStore resolved private provider','${applicationId}' not in manifest and package+'.androidx-startup' in manifest)
+ routes={'evolution_settings_themes':['iconpacks.IconPacksActivity'],'charging_animation_settings':['charging.ChargingAnimationsActivity'],
+  'evolution_settings_status_bar':['signal.SignalIconsActivity','wifi.WifiIconsActivity','battery.BatteryStylesActivity'],
+  'gesture_navigation_settings':['backgesture.BackGesturesActivity']}
+ activities={m[1]:m[2]=='true' for m in re.finditer(r'E: activity [^\n]*\n(?:(?! *E: )[^\n]*\n)*?[^\n]*:name\([^)]*\)="([^"]+)"[^\n]*\n(?:(?! *E: )[^\n]*\n)*?[^\n]*:exported\([^)]*\)=(true|false)',manifest)}
+ for name in sorted(n for names in routes.values() for n in names):
+  c.need('ThemeStore compiled private activity '+name,activities.get(package+'.'+name) is False,activities)
+ permissions=c.module('privapp-permissions-themestore','system_ext/etc/permissions/privapp-permissions-themestore.xml','packages/apps/ThemeStore')
+ root=ET.parse(c.image(permissions['_relative'])).getroot();grants=root.findall(f"privapp-permissions[@package='{package}']/permission")
+ c.need('ThemeStore actual install grants',{'android.permission.INSTALL_PACKAGES','android.permission.DELETE_PACKAGES'}=={p.get('name') for p in grants})
  # Evolver is merged into Settings-core; GMS selects SettingsGoogle as its app.
  f=c.module('SettingsGoogle','system_ext/priv-app/SettingsGoogle/SettingsGoogle.apk','vendor/unbundled_google/packages/SettingsGoogle');rel=f['_relative']
- route=c.run([c.tool('aapt2'),'dump','xmltree',str(c.image(rel)),'--file','res/xml/evolution_settings_themes.xml'],'Evolver-theme-component-route')
- c.need('compiled Evolver ThemeStore component closure','com.android.axion.axthemestore' in route and 'com.android.axion.axthemestore.MainActivity' in route)
+ for screen,names in sorted(routes.items()):
+  route=c.run([c.tool('aapt2'),'dump','xmltree',str(c.image(rel)),'--file','res/xml/'+screen+'.xml'],'Evolver-theme-route-'+screen)
+  c.need('compiled ThemeStore component closure '+screen,'"'+package+'"' in route and set(re.findall(re.escape(package)+r'\.([a-z]+\.\w+)',route))==set(names))
  # vendor/themes is a catalog and binary asset repository, not an installed Soong module.
  # Validate its protected complete catalog/assets without inventing a namespace.
  for catalog in ['themes.json','themes_v2.json']:
   p=S/'vendor/themes'/catalog;c.identify(p);data=json.loads(p.read_text());c.need('theme catalog parses '+catalog,isinstance(data,dict) and bool(data.get('themes')))
- apks=list((S/'vendor/themes/apks').glob('*.apk'));c.need('theme catalog binary assets exist',bool(apks))
- for p in apks:
-  c.identify(p)
-  with zipfile.ZipFile(p) as z:c.need('theme source APK real resources '+p.name,'AndroidManifest.xml' in z.namelist() and 'resources.arsc' in z.namelist())
+ # One catalog per picker, each overlay listed with its size and SHA-256 (the app refuses a mismatch).
+ for name in ['backgestures','batterystyles','charginganimations','iconpacks','signalicons','wifiicons']:
+  folder=S/'vendor/themes'/name;p=folder/(name+'.json');c.identify(p);listed=[]
+  def walk(node):
+   if isinstance(node,dict):
+    if str(node.get('file','')).endswith('.apk'):listed.append(node)
+    for v in node.values():walk(v)
+   elif isinstance(node,list):
+    for v in node:walk(v)
+  walk(json.loads(p.read_text()));c.need('picker catalog lists overlays '+name,bool(listed))
+  for entry in listed:
+   apk=folder/entry['file'];c.need('picker overlay matches its catalog '+name+'/'+entry['file'],apk.is_file() and apk.stat().st_size==entry['size'] and c.identify(apk)==entry['sha256'])
+   with zipfile.ZipFile(apk) as z:c.need('theme source APK real resources '+name+'/'+apk.name,'AndroidManifest.xml' in z.namelist() and 'resources.arsc' in z.namelist())
 
 def doze_packaging(c):
  f=c.module('KlimtTouchBridge','system_ext/priv-app/KlimtTouchBridge/KlimtTouchBridge.apk','device/xiaomi/klimt/apps/TouchBridge')
